@@ -24,6 +24,7 @@ Copy these to the server's backend folder (next to `server.js`):
 | `Backend/payouts.js` | `payouts.js` (direct payouts to sellers via Razorpay Route) |
 | `Backend/workers.js` | `workers.js` (new: drivers + delivery partners, job pay, wallets, withdrawals) |
 | `Backend/otp.js` | `otp.js` (new: email codes — sign-up verification, sign in with a code, forgot/change password) |
+| `Backend/mandi.js` | `mandi.js` (new: daily mandi rates for the farmer and shop dashboards) |
 | `Backend/scripts/` | `scripts/` |
 | `Backend/package.json`, `Backend/package-lock.json` | same |
 | `Admin_Panel/dist/*` | `admin-panel/` (the server looks there first) |
@@ -49,7 +50,7 @@ pm2 restart tractor-api --update-env
 ```
 
 Check:
-- `https://tractor.skillinnovex.in/api/health` → `"release": "workers-otp-v1"`
+- `https://tractor.skillinnovex.in/api/health` → `"release": "mandi-v1"`
 - `https://tractor.skillinnovex.in/admin` → sign-in page
 
 ## Premium subscriptions (vendors and shopkeepers)
@@ -78,6 +79,15 @@ Farmers can pay online for accepted bookings and marketplace orders. Each Razorp
 - **Switch:** **Settings → Let farmers pay online** turns online payments off without touching existing payments.
 - **Bank details:** only masked values are stored (`••••1191`, `XXXXX1234X`); full numbers and PAN go to Razorpay only.
 - **Earlier Cashfree records** (Premium purchases, test collections) stay in history and in the totals; nothing to migrate.
+
+## Mandi rates (farmer + shop dashboards)
+
+The farmer and shopkeeper home screens show **Mandi bhav** (today's APMC rates) for the main crops — wheat, paddy, rice, maize, bajra, jowar, chana, arhar, moong, masur, soyabean, mustard, potato, onion, tomato — with **See all mandi rates** (filter by crop/district, search by mandi). The user's state and district come from their saved location; they can pick another state.
+
+- Data: the free, keyless [Mandi Price API](https://mandi-api.vercel.app) (Agmarknet / data.gov.in, Government Open Data License – India). It covers **Maharashtra, Uttar Pradesh, Punjab, Madhya Pradesh and Karnataka**; users elsewhere are asked to pick one of these.
+- The server fetches **once a day** after 7:00 AM IST (about 77 requests spaced 12 s apart, ~16 minutes, under the API's 100 per 15 minutes) and saves the rates in MongoDB (`mandirates`, `mandisyncs`). The app only reads our copy. If a fetch fails, the last good rates stay (each shows its own date) and it retries an hour later.
+- The first fetch starts ~30 seconds after the server restarts (if it's past 7 AM and today's fetch hasn't run). Admins can check the status with `GET /api/admin/mandi` and start a fetch with `POST /api/admin/mandi/refresh` (Settings power).
+- No user data is sent to the API. Nothing to set up; optional env below.
 
 ## Email codes (sign-up, sign-in, password) — Resend
 
@@ -124,6 +134,8 @@ Vendors have **drivers** and shops now have **delivery partners** (new role `del
 | `MAIL_FROM` | no | Sender, default `AgroTrack <noreply@haldharr.com>` (must be on the verified Resend domain) |
 | `MAIL_REPLY_TO` | no | Where replies to code emails go (e.g. your support inbox); none by default |
 | `WORKER_DATA_KEY` | recommended | 32-byte key, base64 (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`), that encrypts worker payout details. Without it a key derived from `JWT_SECRET` is used, so changing `JWT_SECRET` later would make saved details unreadable. |
+| `MANDI_API_BASE` | no | Mandi Price API address (default `https://mandi-api.onrender.com`) |
+| `MANDI_FETCH_HOUR_IST` | no | Hour (IST) after which the daily mandi fetch runs (default 7) |
 | `TRUST_PROXY_HOPS` | no | Proxies in front of Node (default 1, OpenLiteSpeed) — needed for correct IPs in the sign-in limiter and audit log |
 
 ## Security summary
