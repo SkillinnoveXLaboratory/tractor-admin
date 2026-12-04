@@ -63,7 +63,7 @@ const SECTIONS = [
     title: "How we use your information",
     body: (
       <ul>
-        <li>To create and manage your account and let you sign in securely.</li>
+        <li>To create and manage your account, verify your email address with a one-time code, and let you sign in and reset your password securely.</li>
         <li>To run bookings, orders and deliveries, including matching farmers with tractors and sellers by distance.</li>
         <li>To process online payments, Premium subscriptions, refunds and payouts to vendors and shopkeepers, and to calculate the platform fee.</li>
         <li>To verify payout accounts with our payment partner, as required for settlements.</li>
@@ -86,6 +86,7 @@ const SECTIONS = [
           <li><b>With other users, only as needed to complete a job:</b> a vendor and the assigned driver see the farmer’s name, phone number, farm location and booking details; a shopkeeper and the delivery partner it assigns see the buyer’s name, phone number and delivery address; the buyer sees the delivery partner’s name and phone number; farmers see the name and contact details of the vendor or shopkeeper they deal with.</li>
           <li><b>Between workers and their employer:</b> a driver’s or delivery partner’s payout details are shown in full only to the vendor or shop they work for, so it can pay them; AgroTrack staff see only masked values (for example ••••1234). Employers pay their workers directly; AgroTrack does not hold or transfer this money.</li>
           <li><b>Razorpay</b> (Razorpay Software Private Limited), our payment gateway, to process payments, refunds and payouts, and to verify vendor and shopkeeper payout accounts. Full bank account numbers, PAN and the address needed for this are sent to Razorpay; AgroTrack keeps only masked copies (for example ••••1234).</li>
+          <li><b>Resend</b>, our email provider, to send sign-up, sign-in and password-reset codes and account notices. Only your email address, your name and the message are sent.</li>
           <li><b>Google (Gemini AI)</b>, when our team uses AI assistance to analyse Agri Doctor photos and descriptions to help prepare advice. Only the case photos and description are sent, not your contact details.</li>
           <li><b>Service providers</b> that host our servers and database and help us operate the Service, under confidentiality obligations.</li>
           <li><b>Authorities</b>, when required by law, court order or to protect the rights, safety and property of our users or the public.</li>

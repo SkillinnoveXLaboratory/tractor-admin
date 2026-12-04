@@ -23,6 +23,7 @@ Copy these to the server's backend folder (next to `server.js`):
 | `Backend/billing.js` | `billing.js` (Premium subscriptions + shared Razorpay checkout and webhook) |
 | `Backend/payouts.js` | `payouts.js` (direct payouts to sellers via Razorpay Route) |
 | `Backend/workers.js` | `workers.js` (new: drivers + delivery partners, job pay, wallets, withdrawals) |
+| `Backend/otp.js` | `otp.js` (new: email codes — sign-up verification, sign in with a code, forgot/change password) |
 | `Backend/scripts/` | `scripts/` |
 | `Backend/package.json`, `Backend/package-lock.json` | same |
 | `Admin_Panel/dist/*` | `admin-panel/` (the server looks there first) |
@@ -48,7 +49,7 @@ pm2 restart tractor-api --update-env
 ```
 
 Check:
-- `https://tractor.skillinnovex.in/api/health` → `"release": "subscriptions-v1"`
+- `https://tractor.skillinnovex.in/api/health` → `"release": "workers-otp-v1"`
 - `https://tractor.skillinnovex.in/admin` → sign-in page
 
 ## Premium subscriptions (vendors and shopkeepers)
@@ -78,6 +79,19 @@ Farmers can pay online for accepted bookings and marketplace orders. Each Razorp
 - **Bank details:** only masked values are stored (`••••1191`, `XXXXX1234X`); full numbers and PAN go to Razorpay only.
 - **Earlier Cashfree records** (Premium purchases, test collections) stay in history and in the totals; nothing to migrate.
 
+## Email codes (sign-up, sign-in, password) — Resend
+
+Sign-up now sends a 6-digit code to the email, and the account is created only after the code is entered. The sign-in screen has **Forgot password?** (code → new password) and **Sign in with email code**. Profile has **Change password**. Codes last 10 minutes, can be resent after 60 seconds (5 per hour per email), lock after 5 wrong tries, and are stored only as a hash.
+
+1. In Resend, create an API key with **Sending access** for `haldharr.com`.
+2. In `Backend/.env` set `RESEND_API_KEY=re_…` (and optionally `MAIL_FROM`, `MAIL_REPLY_TO`), then restart with `--update-env`.
+3. Check: sign up in the app with a real email, and use **Forgot password?** once.
+
+- **Without `RESEND_API_KEY`, nobody can sign up** (the app says email isn't set up). Password sign-in keeps working.
+- Older app builds can't sign up any more (they're asked to update); signing in still works.
+- Existing accounts aren't forced to verify; they become verified the first time they use a code. The panel shows it next to the email.
+- 10 wrong passwords for one email (or 30 from one IP) in 15 minutes → a 15-minute wait.
+
 ## Workers: drivers and delivery partners
 
 Vendors have **drivers** and shops now have **delivery partners** (new role `delivery`). The employer adds them in the app (**Drivers** tab / **Delivery team**), sets the **pay for each job** when assigning (pre-filled with the default from **Settings → Worker pay defaults**), and the pay is added to the worker's balance when the job is completed/delivered.
@@ -106,6 +120,9 @@ Vendors have **drivers** and shops now have **delivery partners** (new role `del
 | `GEMINI_MODELS` | no | Models tried in order (default `gemini-3.8-flash,gemini-flash-latest,gemini-3.1-flash-lite`); the next one is used when one is busy |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | for payments | Razorpay API keys (`rzp_test_…` = test mode, `rzp_live_…` = live). The secret never leaves the server. |
 | `RAZORPAY_WEBHOOK_SECRET` | for payments | The secret set on the Razorpay webhook; webhooks without a matching signature are rejected |
+| `RESEND_API_KEY` | **yes, for sign-up** | Resend API key (sending access for `haldharr.com`). Sends the email codes. Never logged. |
+| `MAIL_FROM` | no | Sender, default `AgroTrack <noreply@haldharr.com>` (must be on the verified Resend domain) |
+| `MAIL_REPLY_TO` | no | Where replies to code emails go (e.g. your support inbox); none by default |
 | `WORKER_DATA_KEY` | recommended | 32-byte key, base64 (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`), that encrypts worker payout details. Without it a key derived from `JWT_SECRET` is used, so changing `JWT_SECRET` later would make saved details unreadable. |
 | `TRUST_PROXY_HOPS` | no | Proxies in front of Node (default 1, OpenLiteSpeed) — needed for correct IPs in the sign-in limiter and audit log |
 

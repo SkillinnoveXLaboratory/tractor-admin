@@ -175,7 +175,7 @@ export default function UserDetail() {
               <div className="flex items-center gap-2 mt-1.5"><Badge status={u.role} /><Badge status={u.status} /></div>
             </div>
             <DetailList items={[
-              ["Email", u.email],
+              ["Email", <span key="em">{u.email}{" "}{u.emailVerifiedAt ? <span className="text-[10px] font-bold text-emerald-600 whitespace-nowrap"><i className="fa-solid fa-circle-check" /> Verified</span> : <span className="text-[10px] text-gray-400 whitespace-nowrap">Not verified</span>}</span>],
               ["Mobile", u.mobile],
               ["Location", u.location?.address || (u.location?.latitude ? `${u.location.latitude}, ${u.location.longitude}` : "Not set")],
               u.location?.latitude ? ["Map", <a key="map" href={`https://www.google.com/maps?q=${u.location.latitude},${u.location.longitude}`} target="_blank" rel="noreferrer noopener" className="text-blue-600 hover:underline">Open in Google Maps</a>] : null,
