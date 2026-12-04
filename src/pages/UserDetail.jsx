@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { date, dateTime, money, num, titleCase } from "../lib/format";
 import { Avatar, Badge, Card, ConfirmDialog, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Spinner, StatCard, Table, Tabs, Thumb } from "../components/ui";
 import { BookingsTable, OrdersTable, PaymentsTable } from "../components/tables";
+import { ROLE_LABEL, WorkerWallet } from "../components/workers";
 import UserForm from "./UserForm";
 
 function PasswordModal({ open, onClose, user }) {
@@ -85,7 +86,7 @@ function PremiumCard({ sub, onActivate, canManage }) {
         <ul className="divide-y divide-gray-100 text-xs">
           {sub.payments.map((pay) => (
             <li key={pay._id} className="py-2 flex items-start justify-between gap-2">
-              <span><b className="text-gray-700">{pay.planName}</b> · {pay.source === "admin" ? `by ${pay.grantedBy || "admin"}` : pay.paymentMethod || "Cashfree"}<br /><span className="text-gray-400">{dateTime(pay.paidAt)}{pay.periodEnd ? ` · till ${date(pay.periodEnd)}` : ""}{pay.note ? ` · ${pay.note}` : ""}</span></span>
+              <span><b className="text-gray-700">{pay.planName}</b> · {pay.source === "admin" ? `by ${pay.grantedBy || "admin"}` : pay.paymentMethod || "Online"}<br /><span className="text-gray-400">{dateTime(pay.paidAt)}{pay.periodEnd ? ` · till ${date(pay.periodEnd)}` : ""}{pay.note ? ` · ${pay.note}` : ""}</span></span>
               <b className="text-gray-800 whitespace-nowrap">{money(pay.amount)}</b>
             </li>
           ))}
@@ -119,20 +120,23 @@ export default function UserDetail() {
     farmer: [["Bookings", num(s.bookings), "fa-solid fa-tractor"], ["Spent on services", money(s.servicesSpent), "fa-solid fa-indian-rupee-sign", "green"], ["Orders", num(s.orders), "fa-solid fa-cart-shopping", "amber"], ["Agri cases", num(s.agriCases), "fa-solid fa-seedling", "teal"]],
     vendor: [["Tractors", num(s.tractors), "fa-solid fa-tractor"], ["Drivers", num(s.drivers), "fa-solid fa-id-card", "indigo"], ["Completed jobs", `${num(s.completed)} / ${num(s.bookings)}`, "fa-solid fa-circle-check", "green"], ["Earnings", money(s.earnings), "fa-solid fa-piggy-bank", "amber"]],
     driver: [["Jobs", num(s.jobs), "fa-solid fa-briefcase"], ["Completed", num(s.completed), "fa-solid fa-circle-check", "green"], ["Total pay", money(s.pay), "fa-solid fa-wallet", "amber"], ["Pay per job now", money(s.payPerJob), "fa-solid fa-tag", "indigo"]],
+    delivery: [["Deliveries", num(s.deliveries), "fa-solid fa-truck"], ["Delivered", num(s.delivered), "fa-solid fa-circle-check", "green"], ["Total pay", money(s.pay), "fa-solid fa-wallet", "amber"], ["Still owed", money(d.wallet?.available), "fa-solid fa-hand-holding-dollar", "rose"]],
     shopkeeper: [["Products", `${num(s.activeProducts)} live`, "fa-solid fa-bag-shopping"], ["Orders", num(s.orders), "fa-solid fa-cart-shopping", "indigo"], ["Payments received", money(s.received), "fa-solid fa-wallet", "green"], ["Awaiting payment", money(s.awaiting), "fa-solid fa-hourglass-half", "amber"]],
   }[u.role] || [];
 
   const tabs = {
     farmer: [["overview", "Overview"], ["bookings", "Bookings", d.bookings?.length], ["orders", "Orders", d.orders?.length], ["agri", "Agri Doctor", d.agriCases?.length]],
     vendor: [["overview", "Overview"], ["jobs", "Job history", d.bookings?.length], ["drivers", "Drivers", d.drivers?.length], ["tractors", "Tractors", d.tractors?.length]],
-    driver: [["overview", "Overview"], ["pay", "Pay history", d.payHistory?.length], ["jobs", "All jobs", d.jobs?.length]],
-    shopkeeper: [["overview", "Overview"], ["products", "Products", d.products?.length], ["orders", "Orders", d.orders?.length], ["payments", "Payments", d.payments?.length]],
+    driver: [["overview", "Overview"], ["pay", "Pay history", d.payHistory?.length], ["jobs", "All jobs", d.jobs?.length], ["wallet", "Wallet", d.withdrawals?.length]],
+    delivery: [["overview", "Overview"], ["deliveries", "Deliveries", d.deliveries?.length], ["wallet", "Wallet", d.withdrawals?.length]],
+    shopkeeper: [["overview", "Overview"], ["products", "Products", d.products?.length], ["orders", "Orders", d.orders?.length], ["payments", "Payments", d.payments?.length], ["team", "Delivery team", d.deliveryTeam?.length]],
   }[u.role] || [["overview", "Overview"]];
 
   const breakdown = {
     farmer: [["Completed bookings", s.completedBookings], ["Cancelled bookings", s.cancelledBookings], ["Cancelled orders", s.cancelledOrders], ["Delivered order value", money(s.ordersSpent)]],
     vendor: [["Active jobs", s.active], ["Cancelled jobs", `${s.cancelled} (${pct(s.cancelled, s.bookings)})`], ["Completion rate", pct(s.completed, s.bookings)], ["Driver pay on completed jobs", money(s.driverPay)]],
     driver: [["Active jobs", s.active], ["Cancelled jobs", s.cancelled], ["Service value delivered", money(s.serviceValue)], ["Vendor", u.createdByVendor ? <Link to={`/users/${u.createdByVendor._id}`} className="text-blue-600 hover:underline">{u.createdByVendor.fullName}</Link> : "—"]],
+    delivery: [["Active deliveries", s.active], ["Cancelled", s.cancelled], ["Default pay per delivery now", money(s.payPerJob)], ["Shop", u.createdByVendor ? <Link to={`/users/${u.createdByVendor._id}`} className="text-blue-600 hover:underline">{u.createdByVendor.fullName}</Link> : "—"]],
     shopkeeper: [["Pending review", s.pendingProducts], ["Rejected products", s.rejectedProducts], ["Delivered orders", s.delivered], ["Cancelled orders", `${s.cancelled} (${pct(s.cancelled, s.orders)})`]],
   }[u.role] || [];
 
@@ -140,7 +144,7 @@ export default function UserDetail() {
     <>
       <PageHeader
         title={u.fullName}
-        crumbs={[{ label: "Users", to: "/users" }, { label: `${titleCase(u.role)}s`, to: `/users?role=${u.role}` }, { label: u.fullName }]}
+        crumbs={[{ label: "Users", to: "/users" }, { label: `${ROLE_LABEL[u.role] || titleCase(u.role)}s`, to: `/users?role=${u.role}` }, { label: u.fullName }]}
         actions={
           <>
             <button type="button" className="btn-light" onClick={() => navigate(-1)}><i className="fa-solid fa-arrow-left text-[10px]" /> Back</button>
@@ -256,6 +260,22 @@ export default function UserDetail() {
             )}
             {u.role === "shopkeeper" && tab === "orders" && <OrdersTable rows={d.orders} hide={["seller"]} />}
             {u.role === "shopkeeper" && tab === "payments" && <PaymentsTable rows={d.payments} hide={["seller"]} />}
+            {u.role === "shopkeeper" && tab === "team" && (
+              <Table
+                rows={d.deliveryTeam || []}
+                onRowClick={(w) => navigate(`/users/${w._id}`)}
+                columns={[
+                  { key: "n", title: "Delivery partner", render: (w) => <div className="flex items-center gap-3"><Avatar src={w.avatarUrl} name={w.fullName} /><div><p className="font-bold text-gray-800">{w.fullName}</p><p className="text-[11px] text-gray-400">{w.mobile}</p></div></div> },
+                  { key: "e", title: "Earned", render: (w) => money(w.wallet?.earned) },
+                  { key: "p", title: "Paid", render: (w) => money(w.wallet?.paid) },
+                  { key: "o", title: "Still owed", render: (w) => <span className="font-semibold text-rose-500">{money(w.wallet?.available)}</span> },
+                  { key: "s", title: "Status", render: (w) => <Badge status={w.status} /> },
+                ]}
+                empty={<EmptyState icon="fa-solid fa-truck" title="No delivery partners" text="Delivery partners this shop adds in the app appear here." />}
+              />
+            )}
+            {u.role === "delivery" && tab === "deliveries" && <OrdersTable rows={d.deliveries || []} hide={["buyer"]} />}
+            {["driver", "delivery"].includes(u.role) && tab === "wallet" && <WorkerWallet wallet={d.wallet} payoutDetails={d.payoutDetails} withdrawals={d.withdrawals} />}
           </Card>
         </div>
       </div>

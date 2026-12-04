@@ -7,10 +7,11 @@ import { useAuth } from "../lib/auth";
 import { downloadCsv } from "../lib/api";
 import { ago, money, moneyShort, num, titleCase } from "../lib/format";
 import { EmptyState, ErrorState, MiniStat, PageHeader, Spinner, StatCard, Thumb, useToast } from "../components/ui";
+import { ROLE_LABEL } from "../components/workers";
 
 ChartJS.register(ArcElement, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
-const ROLE_COLORS = { farmer: "#2563eb", vendor: "#f59e0b", driver: "#10b981", shopkeeper: "#8b5cf6" };
+const ROLE_COLORS = { farmer: "#2563eb", vendor: "#f59e0b", driver: "#10b981", shopkeeper: "#8b5cf6", delivery: "#ec4899" };
 const RANGES = [["today", "Today"], ["month", "Monthly"], ["year", "Annual"]];
 const tz = new Date().getTimezoneOffset();
 
@@ -145,7 +146,7 @@ export default function Dashboard() {
             )}
           </div>
           <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
-            {roles.map((r) => <span key={r} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: ROLE_COLORS[r] }} />{titleCase(r)} <b className="text-gray-700">{d.usersByRole[r]}</b></span>)}
+            {roles.map((r) => <span key={r} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: ROLE_COLORS[r] }} />{ROLE_LABEL[r] || titleCase(r)} <b className="text-gray-700">{d.usersByRole[r]}</b></span>)}
           </div>
           <div className="flex justify-center border-t border-dashed border-gray-200 pt-3">
             {d.stats.users.suspended ? (

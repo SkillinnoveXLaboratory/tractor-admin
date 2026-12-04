@@ -10,7 +10,7 @@ export default function Settings() {
   const [error, setError] = useState("");
   const s = query.data?.settings;
   useEffect(() => {
-    if (s) setForm({ driverPayPerJob: String(s.driverPayPerJob), productApprovalRequired: s.productApprovalRequired, subscriptionRequired: s.subscriptionRequired !== false, onlinePaymentsEnabled: s.onlinePaymentsEnabled !== false, bookingCommissionPercent: String(s.bookingCommissionPercent ?? 0), marketplaceCommissionPercent: String(s.marketplaceCommissionPercent ?? 0), maxTractorRadiusKm: String(s.maxTractorRadiusKm), supportEmail: s.supportEmail || "", supportPhone: s.supportPhone || "" });
+    if (s) setForm({ driverPayPerJob: String(s.driverPayPerJob), deliveryPayPerOrder: String(s.deliveryPayPerOrder ?? 0), productApprovalRequired: s.productApprovalRequired, subscriptionRequired: s.subscriptionRequired !== false, onlinePaymentsEnabled: s.onlinePaymentsEnabled !== false, bookingCommissionPercent: String(s.bookingCommissionPercent ?? 0), marketplaceCommissionPercent: String(s.marketplaceCommissionPercent ?? 0), maxTractorRadiusKm: String(s.maxTractorRadiusKm), supportEmail: s.supportEmail || "", supportPhone: s.supportPhone || "" });
   }, [s]);
 
   if (query.isPending || (!form && !query.isError)) return <><PageHeader title="Settings" crumbs={[{ label: "Business" }, { label: "Settings" }]} /><Spinner /></>;
@@ -21,6 +21,8 @@ export default function Settings() {
     const pay = Number(form.driverPayPerJob);
     const radius = Number(form.maxTractorRadiusKm);
     if (!Number.isFinite(pay) || pay < 0 || pay > 100000) { setError("Driver pay must be between 0 and 100000."); return; }
+    const deliveryPay = Number(form.deliveryPayPerOrder);
+    if (form.deliveryPayPerOrder === "" || !Number.isFinite(deliveryPay) || deliveryPay < 0 || deliveryPay > 100000) { setError("Delivery pay must be between 0 and 100000."); return; }
     if (!Number.isInteger(radius) || radius < 1 || radius > 1000) { setError("Maximum radius must be a whole number from 1 to 1000."); return; }
     if (form.supportEmail && !/^\S+@\S+\.\S+$/.test(form.supportEmail)) { setError("Enter a valid support email."); return; }
     const bookingPct = Number(form.bookingCommissionPercent);
@@ -28,7 +30,7 @@ export default function Settings() {
     if (![bookingPct, marketPct].every((p) => form.bookingCommissionPercent !== "" && form.marketplaceCommissionPercent !== "" && Number.isFinite(p) && p >= 0 && p <= 50)) { setError("Commission must be between 0% and 50%."); return; }
     setError("");
     try {
-      await action.mutateAsync({ path: "/settings", method: "PUT", body: { driverPayPerJob: pay, productApprovalRequired: form.productApprovalRequired, subscriptionRequired: form.subscriptionRequired, onlinePaymentsEnabled: form.onlinePaymentsEnabled, bookingCommissionPercent: bookingPct, marketplaceCommissionPercent: marketPct, maxTractorRadiusKm: radius, supportEmail: form.supportEmail.trim(), supportPhone: form.supportPhone.trim() }, throwOnly: true });
+      await action.mutateAsync({ path: "/settings", method: "PUT", body: { driverPayPerJob: pay, deliveryPayPerOrder: deliveryPay, productApprovalRequired: form.productApprovalRequired, subscriptionRequired: form.subscriptionRequired, onlinePaymentsEnabled: form.onlinePaymentsEnabled, bookingCommissionPercent: bookingPct, marketplaceCommissionPercent: marketPct, maxTractorRadiusKm: radius, supportEmail: form.supportEmail.trim(), supportPhone: form.supportPhone.trim() }, throwOnly: true });
     } catch (err) { setError(err.message); }
   };
 
@@ -36,11 +38,16 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" crumbs={[{ label: "Business" }, { label: "Settings" }]} />
       <form onSubmit={save} className="grid grid-cols-12 gap-6" noValidate>
-        <Card title="Driver pay" className="col-span-12 lg:col-span-6">
-          <Field label="Fixed pay per completed job (₹)" hint="Recorded on each job when it completes. Changing it never alters jobs already completed.">
-            <input className="input" inputMode="decimal" value={form.driverPayPerJob} onChange={(e) => setForm({ ...form, driverPayPerJob: e.target.value })} />
-          </Field>
-          <p className="text-xs text-gray-500 mt-3">Current: <b>{money(s.driverPayPerJob)}</b> per job</p>
+        <Card title="Worker pay defaults" className="col-span-12 lg:col-span-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Driver pay per job (₹)" hint={`Now ${money(s.driverPayPerJob)}`}>
+              <input className="input" inputMode="decimal" value={form.driverPayPerJob} onChange={(e) => setForm({ ...form, driverPayPerJob: e.target.value })} />
+            </Field>
+            <Field label="Delivery pay per order (₹)" hint={`Now ${money(s.deliveryPayPerOrder ?? 0)}`}>
+              <input className="input" inputMode="decimal" value={form.deliveryPayPerOrder} onChange={(e) => setForm({ ...form, deliveryPayPerOrder: e.target.value })} />
+            </Field>
+          </div>
+          <p className="text-[11px] text-gray-400 mt-3">Suggested pay when a vendor assigns a driver or a shop assigns a delivery partner; they can change it for each job. The pay agreed on a job never changes afterwards. Vendors and shops pay their workers themselves.</p>
         </Card>
         <Card title="Marketplace" className="col-span-12 lg:col-span-6">
           <Toggle checked={form.productApprovalRequired} onChange={(productApprovalRequired) => setForm({ ...form, productApprovalRequired })} label="New products need admin approval" />
@@ -51,8 +58,8 @@ export default function Settings() {
           <p className="text-[11px] text-gray-400 mt-2">When on, vendors and shopkeepers without paid time see their app locked with an Upgrade banner, can’t add listings or accept work (they can still cancel), and their tractors and products are hidden from farmers. Plans and prices are under Subscriptions.</p>
         </Card>
         <Card title="Online payments & platform commission" className="col-span-12">
-          <Toggle checked={form.onlinePaymentsEnabled} onChange={(onlinePaymentsEnabled) => setForm({ ...form, onlinePaymentsEnabled })} label="Let farmers pay online (Cashfree)" />
-          <p className="text-[11px] text-gray-400 mt-2 mb-4">Farmers pay in the app; Cashfree keeps the platform commission and settles the rest straight to the seller’s bank. Only sellers with a verified payout account (Payments → Seller payout accounts) can be paid online. When off, farmers pay sellers directly (cash or UPI).</p>
+          <Toggle checked={form.onlinePaymentsEnabled} onChange={(onlinePaymentsEnabled) => setForm({ ...form, onlinePaymentsEnabled })} label="Let farmers pay online (Razorpay)" />
+          <p className="text-[11px] text-gray-400 mt-2 mb-4">Farmers pay in the app with Razorpay; the platform keeps its commission and Razorpay Route settles the rest straight to the seller’s bank. Only sellers with a verified payout account (Payments → Seller payout accounts) can be paid online. When off, farmers pay sellers directly (cash or UPI).</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Commission on tractor bookings (%)" hint="Kept from each online booking payment. 0–50%.">
               <input className="input" inputMode="decimal" value={form.bookingCommissionPercent} onChange={(e) => setForm({ ...form, bookingCommissionPercent: e.target.value })} />

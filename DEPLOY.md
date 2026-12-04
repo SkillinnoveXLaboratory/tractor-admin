@@ -20,8 +20,9 @@ Copy these to the server's backend folder (next to `server.js`):
 | `Backend/server.js` | `server.js` |
 | `Backend/admin.js` | `admin.js` (new file) |
 | `Backend/agri-ai.js` | `agri-ai.js` (new file, Agri Doctor "Check with AI") |
-| `Backend/billing.js` | `billing.js` (new file, Premium subscriptions via Cashfree) |
-| `Backend/payouts.js` | `payouts.js` (new file, direct payouts to sellers via Cashfree Easy Split) |
+| `Backend/billing.js` | `billing.js` (Premium subscriptions + shared Razorpay checkout and webhook) |
+| `Backend/payouts.js` | `payouts.js` (direct payouts to sellers via Razorpay Route) |
+| `Backend/workers.js` | `workers.js` (new: drivers + delivery partners, job pay, wallets, withdrawals) |
 | `Backend/scripts/` | `scripts/` |
 | `Backend/package.json`, `Backend/package-lock.json` | same |
 | `Admin_Panel/dist/*` | `admin-panel/` (the server looks there first) |
@@ -58,30 +59,41 @@ Check:
 
 Farmers and drivers never pay. A locked vendor/shopkeeper can still cancel bookings/orders, so farmers are never left waiting.
 
-Payments use Cashfree's hosted checkout; the server always confirms an order with Cashfree's API before unlocking, and each payment is applied exactly once.
+Payments use **Razorpay Standard Checkout** on the server's hosted page (`/pay/:id`, opened in an in-app browser tab). The checkout's signature is checked, and the server always confirms the order with Razorpay's API before unlocking; each payment is applied exactly once.
 
-1. **Webhook (recommended):** Cashfree dashboard → Developers → Webhooks → add `https://tractor.skillinnovex.in/api/payments/cashfree/webhook` (Payment events). It activates Premium even if the customer closes the browser before returning.
-2. **Going live:** replace the TEST keys with production keys in `.env`, set `CASHFREE_ENV=production`, and whitelist `tractor.skillinnovex.in` in the Cashfree dashboard (Developers → Whitelisting). Restart with `--update-env`.
-3. The new app build is needed for the Premium screen, the banner and the locks (older builds still work but won't show the paywall UI; the server blocks locked actions anyway).
+1. **Webhook (recommended):** Razorpay Dashboard → Account & Settings → Webhooks → add `https://tractor.skillinnovex.in/api/payments/razorpay/webhook`, set its **secret** to the `RAZORPAY_WEBHOOK_SECRET` value from `.env`, and tick `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`, `product.route.activated`, `product.route.under_review`, `product.route.needs_clarification`. It confirms payments even if the customer closes the browser before returning.
+2. **Website/app approval:** register `https://tractor.skillinnovex.in` and the Android app (`com.agrotrackrental.app`) as your business website/app in Razorpay; payments only work from approved sites.
+3. **Going live:** put the live keys (`rzp_live_…`) in `.env` (the mode follows the key), recreate the webhook in live mode with the same secret, and restart with `--update-env`.
+4. The new app build is needed for the Premium screen, the banner and the locks (older builds still work but won't show the paywall UI; the server blocks locked actions anyway).
 
-## Direct payouts to vendors and shopkeepers (Cashfree Easy Split)
+## Direct payouts to vendors and shopkeepers (Razorpay Route)
 
-Farmers can pay online for accepted bookings and marketplace orders. Cashfree splits each payment: the seller’s share settles straight to the seller’s bank, and the platform keeps its commission.
+Farmers can pay online for accepted bookings and marketplace orders. Each Razorpay order carries a **Route transfer**: the seller’s share goes straight to the seller’s bank, and the platform keeps its commission.
 
-- **Commission:** Admin panel → **Settings → Online payments & platform commission** (bookings % and marketplace %, 0–50). Each payment keeps the rate it was made at. Default is 0% until you set it.
-- **Seller onboarding:** new vendors and shopkeepers get a “Get paid” step after sign-up (skippable). Existing sellers use **Profile → Payouts** in the new app. Online payment for a seller turns on only once Cashfree marks their payout account **Active**.
-- **Webhook events:** in the same Cashfree webhook (`/api/payments/cashfree/webhook`) also enable **Payment**, **Refund** and **Easy Split → Vendor status** events.
-- **Refunds:** cancelling a paid booking/order (by the farmer, seller or admin) refunds the farmer automatically and takes the seller’s share back. Admins can also refund from **Payments → Online payments**.
+- **Route must be activated** on the Razorpay account (test and live) — ask Razorpay Support. Until then sellers see “Online payouts aren't available yet” and online payment stays off; Premium payments still work.
+- **Commission:** Admin panel → **Settings → Online payments & platform commission** (bookings % and marketplace %, 0–50). Each payment keeps the rate it was made at. Default is 0% until you set it. Razorpay's fee comes out of the platform's share, so keep the commission above it.
+- **Seller onboarding:** new vendors and shopkeepers get a “Get paid” step after sign-up (skippable). Existing sellers use **Profile → Payouts** in the new app. They give a **bank account** (Route settles to bank accounts), personal **PAN** (4th letter P) and **address**. AgroTrack creates their Route **linked account** (account → stakeholder → Route product → settlement); online payment for a seller turns on only once Razorpay marks it **activated** (a 24-hour wait applies to new linked accounts).
+- **Refunds:** cancelling a paid booking/order (by the farmer, seller or admin) refunds the farmer automatically and reverses the seller’s transfer (`reverse_all`). Admins can also refund from **Payments → Online payments**.
 - **Switch:** **Settings → Let farmers pay online** turns online payments off without touching existing payments.
-- **Bank details:** only masked values are stored (`••••1191`, `XXXXX1234X`); full numbers go to Cashfree only.
-- **Going live:** Easy Split must be enabled on the production Cashfree account too (ask Cashfree support). Sandbox name-match: the test bank `026291800001191` / `YESB0000262` only verifies with the holder name **John Doe**.
+- **Bank details:** only masked values are stored (`••••1191`, `XXXXX1234X`); full numbers and PAN go to Razorpay only.
+- **Earlier Cashfree records** (Premium purchases, test collections) stay in history and in the totals; nothing to migrate.
+
+## Workers: drivers and delivery partners
+
+Vendors have **drivers** and shops now have **delivery partners** (new role `delivery`). The employer adds them in the app (**Drivers** tab / **Delivery team**), sets the **pay for each job** when assigning (pre-filled with the default from **Settings → Worker pay defaults**), and the pay is added to the worker's balance when the job is completed/delivered.
+
+- Workers add a UPI ID or bank account in **Earnings → Wallet**. The employer **verifies** it, the worker **requests a withdrawal**, the employer pays them **outside the app** (UPI/bank/cash) and records it with the UTR. Workers can report "not received"; the employer replies and resolves it.
+- AgroTrack never moves this money. Admins see it read-only: **Payments → Worker withdrawals** (filters, disputes, CSV) and each worker's **Wallet** tab under Users.
+- Employers without Premium can still verify details and pay workers; adding workers and assigning jobs need Premium.
+- Payout details are encrypted with `WORKER_DATA_KEY` (see below). **Set it before the first worker saves details and never change it**, or saved details can't be read (workers would have to enter them again).
+- The new app build is needed for the delivery role, Team and Wallet screens. Old builds keep working for drivers (pay uses the default).
 
 ## What changes on first start
 
 - **Plans, Help/Terms/Privacy pages and platform settings** are copied into the database once (from the previous built-in defaults). From then on, edit them in the panel.
 - **Existing products stay live.** Products created before this release are marked approved. New shopkeeper products wait for approval (Settings → Marketplace can turn this off).
 - **Plans** become the six paid vendor/shopkeeper plans (Vendor ₹1,100 / ₹2,100 / ₹5,100; Shopkeeper ₹2,100 / ₹5,000 / ₹11,000). The old Free/Growth/Pro plans are hidden, not deleted.
-- **Driver pay** starts at ₹0 per job. Set it in **Settings → Driver pay** before drivers finish jobs. Each completed job keeps the pay that applied when it finished.
+- **Worker pay defaults** start at ₹0. Set the suggested driver and delivery pay in **Settings → Worker pay defaults**. Employers can change it for each job; a job keeps the pay agreed when it was assigned (older jobs without one use the default).
 
 ## Environment variables (Backend/.env)
 
@@ -92,8 +104,9 @@ Farmers can pay online for accepted bookings and marketplace orders. Cashfree sp
 | `ADMIN_PANEL_DIR` | no | Folder with the built panel (default `admin-panel/` beside `server.js`) |
 | `GEMINI_API_KEY` | for AI | Google Gemini key for Agri Doctor "Check with AI". Without it the button says AI isn't set up. |
 | `GEMINI_MODELS` | no | Models tried in order (default `gemini-3.8-flash,gemini-flash-latest,gemini-3.1-flash-lite`); the next one is used when one is busy |
-| `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` | for payments | Cashfree Payment Gateway keys (TEST… keys = sandbox) |
-| `CASHFREE_ENV` | for payments | `sandbox` (default) or `production` |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | for payments | Razorpay API keys (`rzp_test_…` = test mode, `rzp_live_…` = live). The secret never leaves the server. |
+| `RAZORPAY_WEBHOOK_SECRET` | for payments | The secret set on the Razorpay webhook; webhooks without a matching signature are rejected |
+| `WORKER_DATA_KEY` | recommended | 32-byte key, base64 (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`), that encrypts worker payout details. Without it a key derived from `JWT_SECRET` is used, so changing `JWT_SECRET` later would make saved details unreadable. |
 | `TRUST_PROXY_HOPS` | no | Proxies in front of Node (default 1, OpenLiteSpeed) — needed for correct IPs in the sign-in limiter and audit log |
 
 ## Security summary
@@ -111,7 +124,7 @@ Farmers can pay online for accepted bookings and marketplace orders. Cashfree sp
 ```bash
 cd Backend
 npm install            # includes the test-only in-memory MongoDB
-npm test               # app flow (104) + admin API (156) + billing (46) + payouts (86), both with a Cashfree mock, + reset scripts (11)
+npm test               # app flow (104) + admin API (156) + billing (53) + payouts (95), both with a Razorpay mock, + reset scripts (11)
 npm run e2e            # real server + seeded in-memory DB + built panel on http://localhost:5055/admin
                        # sign in as owner@tractor.test / Owner-pass-2026 (test data only)
 ```

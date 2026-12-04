@@ -5,7 +5,7 @@ import { useAuth } from "../lib/auth";
 import { dateTime, money, shortId, titleCase } from "../lib/format";
 import { Badge, Card, ConfirmDialog, EmptyState, Table } from "./ui";
 
-// Online payments (Cashfree Easy Split): the farmer pays, the platform keeps its commission and the seller's
+// Online payments (Razorpay, seller share sent by Route): the farmer pays, the platform keeps its commission and the seller's
 // share settles straight to the seller's bank.
 const COLLECTION_TONES = { created: "gray", paid: "emerald", failed: "rose", refund_pending: "amber", refunded: "indigo", refund_failed: "rose" };
 const COLLECTION_LABELS = { created: "Not paid", paid: "Paid", failed: "Failed", refund_pending: "Refund pending", refunded: "Refunded", refund_failed: "Refund failed" };
@@ -16,7 +16,7 @@ export function CollectionBadge({ status }) {
 
 const refundable = (c) => c.status === "paid" || c.status === "refund_failed";
 
-// Refund + "check with Cashfree" actions for one payment.
+// Refund + "check with Razorpay" actions for one payment.
 function useCollectionActions() {
   const action = useAction();
   const [refunding, setRefunding] = useState(null);
@@ -42,7 +42,7 @@ function RowActions({ c, actions }) {
   if (!can("payments")) return null;
   return (
     <div className="flex gap-1.5 justify-end" onClick={(e) => e.stopPropagation()}>
-      {(c.status === "created" || c.status === "refund_pending") && <button type="button" className="btn-light py-1 px-2 text-[11px]" disabled={actions.busy} onClick={() => actions.sync(c)} title="Check the latest status with Cashfree"><i className="fa-solid fa-rotate" /></button>}
+      {(c.status === "created" || c.status === "refund_pending") && <button type="button" className="btn-light py-1 px-2 text-[11px]" disabled={actions.busy} onClick={() => actions.sync(c)} title="Check the latest status with Razorpay"><i className="fa-solid fa-rotate" /></button>}
       {refundable(c) && <button type="button" className="btn-light py-1 px-2 text-[11px] text-rose-500" onClick={() => actions.setRefunding(c)}><i className="fa-solid fa-rotate-left" /> {c.status === "refund_failed" ? "Retry refund" : "Refund"}</button>}
     </div>
   );
@@ -64,7 +64,7 @@ export function CollectionsTable({ rows }) {
           { key: "a", title: "Amount", render: (c) => <span className="font-semibold text-gray-800">{money(c.amount)}</span> },
           { key: "c", title: "Commission", className: "hidden md:table-cell", render: (c) => <span className="text-emerald-600 font-semibold">{money(c.commission)}<span className="text-[10px] text-gray-400 font-normal"> · {c.commissionPercent}%</span></span> },
           { key: "sh", title: "To seller", className: "hidden md:table-cell", render: (c) => money(c.sellerShare) },
-          { key: "m", title: "Mode", className: "hidden lg:table-cell", render: (c) => (c.paymentGroup ? titleCase(c.paymentGroup) : "—") },
+          { key: "m", title: "Mode", className: "hidden lg:table-cell", render: (c) => (c.paymentMode ? titleCase(c.paymentMode) : "—") },
           { key: "st", title: "Status", render: (c) => <CollectionBadge status={c.status} /> },
           { key: "x", title: "", render: (c) => <RowActions c={c} actions={actions} /> },
         ]}
@@ -89,8 +89,8 @@ export function OnlinePaymentsCard({ collections }) {
             <div className="flex items-center justify-between"><span className="font-bold text-gray-800 text-sm">{money(c.amount)}</span><CollectionBadge status={c.status} /></div>
             <p className="flex justify-between"><span className="text-gray-400">Platform commission ({c.commissionPercent}%)</span><span className="font-semibold text-emerald-600">{money(c.commission)}</span></p>
             <p className="flex justify-between"><span className="text-gray-400">Settled to seller</span><span className="font-semibold text-gray-700">{money(c.sellerShare)}</span></p>
-            <p className="flex justify-between"><span className="text-gray-400">Paid</span><span>{dateTime(c.paidAt)}{c.paymentGroup ? ` · ${titleCase(c.paymentGroup)}` : ""}</span></p>
-            {c.cfPaymentId && <p className="flex justify-between"><span className="text-gray-400">Cashfree payment</span><span className="font-mono">{c.cfPaymentId}</span></p>}
+            <p className="flex justify-between"><span className="text-gray-400">Paid</span><span>{dateTime(c.paidAt)}{c.paymentMode ? ` · ${titleCase(c.paymentMode)}` : ""}</span></p>
+            {c.gatewayPaymentId && <p className="flex justify-between"><span className="text-gray-400">Razorpay payment</span><span className="font-mono">{c.gatewayPaymentId}</span></p>}
             {c.refundId && <p className="flex justify-between"><span className="text-gray-400">Refund</span><span>{c.refundedAt ? dateTime(c.refundedAt) : "Requested " + dateTime(c.refundRequestedAt)}</span></p>}
             {c.refundReason && <p className="text-gray-500 bg-gray-50 rounded px-2 py-1">{c.refundReason}</p>}
             {can("payments") && (refundable(c) || c.status === "refund_pending") && (

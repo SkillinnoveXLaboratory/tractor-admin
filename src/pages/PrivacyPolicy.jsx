@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 // Public privacy policy for the AgroTrack app (Play Store / App Store listing URL). Shown without signing in.
-const EFFECTIVE_DATE = "9 November 2026";
+const EFFECTIVE_DATE = "4 December 2026";
 const CONTACT_EMAIL = "support@skillinnovex.in";
 const OPERATOR = "AgroTrack";
 
@@ -32,13 +32,15 @@ const SECTIONS = [
       <>
         <h3>Information you give us</h3>
         <ul>
-          <li><b>Account details:</b> your name, email address, mobile number, password (stored only as a secure hash) and your role (farmer, vendor, driver or shopkeeper).</li>
+          <li><b>Account details:</b> your name, email address, mobile number, password (stored only as a secure hash) and your role (farmer, vendor, driver, shopkeeper or delivery partner). Driver and delivery partner accounts are created by the vendor or shop they work for.</li>
           <li><b>Profile photo</b>, if you add one.</li>
           <li><b>Addresses and farm locations</b> you save or enter for bookings and deliveries.</li>
           <li><b>Listings:</b> tractor and product details, prices, service areas and photos added by vendors and shopkeepers.</li>
           <li><b>Bookings and orders:</b> service dates, farm area, items, quantities, delivery address, notes and status history.</li>
           <li><b>Agri Doctor cases:</b> photos of crops or soil and the description of the problem you send for advice.</li>
-          <li><b>Payout details (vendors and shopkeepers only):</b> account holder name, bank account number and IFSC or UPI ID, and PAN, provided to receive online payments.</li>
+          <li><b>Payout details (vendors and shopkeepers only):</b> account holder name, bank account number and IFSC, PAN, and address, provided to receive online payments.</li>
+          <li><b>Payout details (drivers and delivery partners only):</b> account holder name and either a UPI ID or a bank account number and IFSC, and optionally a PAN, provided so that the vendor or shop they work for can pay them. Also their earnings per job, withdrawal requests and the payment records their employer enters (method, date and transaction reference).</li>
+          <li><b>Delivery records:</b> when a delivery partner delivers an order, what the customer paid at the door (cash, UPI with its reference, or not paid).</li>
           <li><b>Messages to support</b> and any other information you choose to share with us.</li>
         </ul>
         <h3>Information collected automatically</h3>
@@ -49,7 +51,7 @@ const SECTIONS = [
         </ul>
         <h3>Information from payment partners</h3>
         <p>
-          When you pay online, our payment partner Cashfree Payments tells us whether the payment succeeded, the payment method type
+          When you pay online, our payment partner Razorpay tells us whether the payment succeeded, the payment method type
           (for example UPI or card) and a payment reference. We <b>never receive or store your full card number, CVV, UPI PIN or net-banking
           password</b>.
         </p>
@@ -65,6 +67,7 @@ const SECTIONS = [
         <li>To run bookings, orders and deliveries, including matching farmers with tractors and sellers by distance.</li>
         <li>To process online payments, Premium subscriptions, refunds and payouts to vendors and shopkeepers, and to calculate the platform fee.</li>
         <li>To verify payout accounts with our payment partner, as required for settlements.</li>
+        <li>To let vendors and shops assign jobs to their drivers and delivery partners, record the pay for each job, and let workers request and track payment of their earnings.</li>
         <li>To review Agri Doctor cases and send you crop and soil advice.</li>
         <li>To send notifications about your bookings, orders, payments and account.</li>
         <li>To provide support, resolve disputes and handle refunds.</li>
@@ -80,8 +83,9 @@ const SECTIONS = [
       <>
         <p>We do <b>not</b> sell your personal data and we do not show third-party advertising. We share data only as follows:</p>
         <ul>
-          <li><b>With other users, only as needed to complete a job:</b> a vendor and the assigned driver see the farmer’s name, phone number, farm location and booking details; a shopkeeper sees the buyer’s name, phone number and delivery address; farmers see the name and contact details of the vendor or shopkeeper they deal with.</li>
-          <li><b>Cashfree Payments</b> (an RBI-authorised payment aggregator) to process payments, refunds and payouts, and to verify vendor and shopkeeper payout accounts. Full bank account numbers and PAN are sent to Cashfree for this purpose; AgroTrack keeps only masked copies (for example ••••1234).</li>
+          <li><b>With other users, only as needed to complete a job:</b> a vendor and the assigned driver see the farmer’s name, phone number, farm location and booking details; a shopkeeper and the delivery partner it assigns see the buyer’s name, phone number and delivery address; the buyer sees the delivery partner’s name and phone number; farmers see the name and contact details of the vendor or shopkeeper they deal with.</li>
+          <li><b>Between workers and their employer:</b> a driver’s or delivery partner’s payout details are shown in full only to the vendor or shop they work for, so it can pay them; AgroTrack staff see only masked values (for example ••••1234). Employers pay their workers directly; AgroTrack does not hold or transfer this money.</li>
+          <li><b>Razorpay</b> (Razorpay Software Private Limited), our payment gateway, to process payments, refunds and payouts, and to verify vendor and shopkeeper payout accounts. Full bank account numbers, PAN and the address needed for this are sent to Razorpay; AgroTrack keeps only masked copies (for example ••••1234).</li>
           <li><b>Google (Gemini AI)</b>, when our team uses AI assistance to analyse Agri Doctor photos and descriptions to help prepare advice. Only the case photos and description are sent, not your contact details.</li>
           <li><b>Service providers</b> that host our servers and database and help us operate the Service, under confidentiality obligations.</li>
           <li><b>Authorities</b>, when required by law, court order or to protect the rights, safety and property of our users or the public.</li>
@@ -97,7 +101,6 @@ const SECTIONS = [
         <li><b>Location</b> – to match tractors and bookings by distance and show local weather. Optional; you can set a place by hand.</li>
         <li><b>Camera and photos</b> – to add a profile photo, tractor and product photos, and Agri Doctor photos. Photos are uploaded only when you choose them.</li>
         <li><b>Notifications</b> – to tell you about bookings, orders and payments.</li>
-        <li><b>Installed UPI apps</b> – to let you pay with a UPI app of your choice during checkout.</li>
       </ul>
     ),
   },
@@ -108,7 +111,8 @@ const SECTIONS = [
       <ul>
         <li>All data travels over encrypted HTTPS connections.</li>
         <li>Passwords are stored only as secure hashes, and your sign-in on the phone is kept in the device’s secure storage.</li>
-        <li>Full bank account numbers and PAN are never stored by AgroTrack, shown in the app or written to logs.</li>
+        <li>Vendor and shopkeeper bank account numbers and PAN are never stored in full by AgroTrack, shown in the app or written to logs.</li>
+        <li>Driver and delivery partner payout details are stored encrypted (AES-256), shown in full only to their employer and never written to logs; only the last 4 characters of a PAN are kept.</li>
         <li>Payments are confirmed directly with our payment partner, and access to administrative tools is limited by role and recorded in an audit log.</li>
       </ul>
     ),

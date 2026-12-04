@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAction, useApi, useUrlState } from "../lib/hooks";
 import { dateTime, num, titleCase } from "../lib/format";
 import { Badge, Card, EmptyState, ErrorState, Field, PageHeader, Pagination, Spinner, Table } from "../components/ui";
+import { ROLE_LABEL } from "../components/workers";
 import { UserPicker } from "../components/forms";
 
 export default function Broadcasts() {
@@ -43,7 +44,7 @@ export default function Broadcasts() {
                 </div>
               </div>
               {form.audience === "role" && (
-                <Field label="Role"><select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{(meta.data?.roles || []).map((r) => <option key={r} value={r}>{titleCase(r)}s</option>)}</select></Field>
+                <Field label="Role"><select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{(meta.data?.roles || []).map((r) => <option key={r} value={r}>{ROLE_LABEL[r] || titleCase(r)}s</option>)}</select></Field>
               )}
               {form.audience === "user" && <UserPicker label="User" value={form.userId} initialLabel={state.name} onChange={(id) => setForm((f) => ({ ...f, userId: id }))} />}
               <Field label="Title"><input className="input" maxLength={140} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Monsoon booking offer" /></Field>

@@ -111,7 +111,7 @@ export default function OrderDetail() {
         <div className="col-span-12 lg:col-span-4 space-y-6">
           <Card title="Payment">
             <DetailList items={[
-              ["Chosen at checkout", online ? "Pay online (Cashfree)" : o.paymentMethod === "upi" ? "UPI on delivery" : "Cash on delivery"],
+              ["Chosen at checkout", online ? "Pay online (Razorpay)" : o.paymentMethod === "upi" ? "UPI on delivery" : "Cash on delivery"],
               ["Status", <Badge key="p" status={o.paymentStatus}>{o.paymentStatus === "refunded" ? "Refunded" : paid ? "Received" : o.status === "pending_payment" ? "Awaiting payment" : "Pending"}</Badge>],
               paid ? ["Received via", o.paidVia === "online" ? "Online" : o.paidVia === "upi" ? "UPI" : "Cash"] : null,
               paid ? ["Reference", <span key="r" className="font-mono">{o.paymentReference || "—"}</span>] : null,
@@ -119,6 +119,18 @@ export default function OrderDetail() {
             ]} />
           </Card>
           <OnlinePaymentsCard collections={collections} />
+          {o.deliveryPartner && (
+            <Card title="Delivery">
+              <DetailList items={[
+                ["Delivery partner", can("users") ? <Link key="dp" to={`/users/${o.deliveryPartner._id}`} className="text-blue-600 hover:underline">{o.deliveryPartner.fullName}</Link> : o.deliveryPartner.fullName],
+                ["Pay for this delivery", money(o.deliveryPay ?? 0)],
+                ["Assigned", dateTime(o.deliveryAssignedAt)],
+                o.pickedUpAt ? ["Picked up", dateTime(o.pickedUpAt)] : null,
+                o.deliveredAt ? ["Delivered", dateTime(o.deliveredAt)] : null,
+                o.collection?.method ? ["Collected at the door", o.collection.method === "none" ? "Not paid" : `${money(o.collection.amount)} by ${o.collection.method === "upi" ? `UPI (${o.collection.reference})` : "cash"}`] : null,
+              ]} />
+            </Card>
+          )}
           <Card title="People">
             <div className="space-y-4">
               {[["Buyer", o.buyer], ["Seller", o.seller]].map(([who, person]) => person && (

@@ -85,7 +85,7 @@ const STATUS_TONES = {
   pending: "amber", placed: "amber", submitted: "amber", under_review: "indigo", pending_payment: "gray", refunded: "indigo",
   accepted: "blue", confirmed: "blue", assigned: "indigo", on_the_way: "indigo", in_progress: "indigo", packed: "blue", out_for_delivery: "indigo",
   cancelled: "rose", rejected: "rose", suspended: "rose", unavailable: "gray", hidden: "gray",
-  super_admin: "indigo", admin: "blue", farmer: "emerald", vendor: "blue", driver: "amber", shopkeeper: "teal",
+  super_admin: "indigo", admin: "blue", farmer: "emerald", vendor: "blue", driver: "amber", shopkeeper: "teal", delivery: "indigo",
 };
 const BADGE_CLASSES = {
   emerald: "text-emerald-600 bg-emerald-50 border-emerald-200/60",

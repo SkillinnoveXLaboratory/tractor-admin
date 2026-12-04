@@ -5,6 +5,7 @@ import { downloadCsv } from "../lib/api";
 import { date, titleCase } from "../lib/format";
 import { Avatar, Badge, Card, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select, Spinner, Table, Tabs, useToast } from "../components/ui";
 import UserForm from "./UserForm";
+import { ROLE_LABEL } from "../components/workers";
 
 const DEFAULTS = { role: "", status: "", q: "", sort: "newest" };
 const SORTS = [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "name", label: "Name A–Z" }, { value: "role", label: "Role" }];
@@ -45,7 +46,7 @@ export default function Users() {
         <Tabs
           value={state.role}
           onChange={(role) => update({ role })}
-          tabs={[{ value: "", label: "All", count: query.data ? all : undefined }, ...roles.map((r) => ({ value: r, label: `${titleCase(r)}s`, count: query.data ? counts[r] || 0 : undefined }))]}
+          tabs={[{ value: "", label: "All", count: query.data ? all : undefined }, ...roles.map((r) => ({ value: r, label: `${ROLE_LABEL[r] || titleCase(r)}s`, count: query.data ? counts[r] || 0 : undefined }))]}
         />
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <SearchInput value={state.q} onChange={(q) => update({ q })} placeholder="Name, email or mobile" />
