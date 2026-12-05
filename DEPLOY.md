@@ -20,11 +20,13 @@ Copy these to the server's backend folder (next to `server.js`):
 | `Backend/server.js` | `server.js` |
 | `Backend/admin.js` | `admin.js` (new file) |
 | `Backend/agri-ai.js` | `agri-ai.js` (new file, Agri Doctor "Check with AI") |
-| `Backend/billing.js` | `billing.js` (Premium subscriptions + shared Razorpay checkout and webhook) |
-| `Backend/payouts.js` | `payouts.js` (direct payouts to sellers via Razorpay Route) |
+| `Backend/gateway.js` | `gateway.js` (new: Razorpay / Cashfree switch, sandbox or production keys) |
+| `Backend/billing.js` | `billing.js` (Premium subscriptions + shared checkout and webhooks for both providers) |
+| `Backend/payouts.js` | `payouts.js` (direct payouts to sellers via Razorpay Route or Cashfree Easy Split) |
 | `Backend/workers.js` | `workers.js` (new: drivers + delivery partners, job pay, wallets, withdrawals) |
 | `Backend/otp.js` | `otp.js` (new: email codes — sign-up verification, sign in with a code, forgot/change password) |
 | `Backend/mandi.js` | `mandi.js` (new: daily mandi rates for the farmer and shop dashboards) |
+| `Backend/site.js` | `site.js` (new: public website — home, pricing, terms, refund policy, contact) |
 | `Backend/scripts/` | `scripts/` |
 | `Backend/package.json`, `Backend/package-lock.json` | same |
 | `Admin_Panel/dist/*` | `admin-panel/` (the server looks there first) |
@@ -50,8 +52,44 @@ pm2 restart tractor-api --update-env
 ```
 
 Check:
-- `https://tractor.skillinnovex.in/api/health` → `"release": "mandi-v1"`
+- `https://tractor.skillinnovex.in/api/health` → `"release": "gateway-v1"`
 - `https://tractor.skillinnovex.in/admin` → sign-in page
+
+## Payment provider: Razorpay or Cashfree, sandbox or production
+
+Admin panel → **Settings → Payment provider** (super admin only) picks which provider takes **new** payments (Premium, bookings, shop orders) and whether it runs in **Production (real money)** or sandbox. A switch is refused until that provider's keys for that mode are in `.env`, and every switch is written to the audit log.
+
+Keys go only in `Backend/.env` on the server (never in the app, the panel or git):
+
+```
+# Razorpay (Dashboard → Account & Settings → API keys; test keys start rzp_test_, live keys rzp_live_)
+RAZORPAY_TEST_KEY_ID=...
+RAZORPAY_TEST_KEY_SECRET=...
+RAZORPAY_TEST_WEBHOOK_SECRET=...
+RAZORPAY_LIVE_KEY_ID=...
+RAZORPAY_LIVE_KEY_SECRET=...
+RAZORPAY_LIVE_WEBHOOK_SECRET=...
+
+# Cashfree (Merchant dashboard → Developers → API keys; separate keys for sandbox and production)
+CASHFREE_TEST_APP_ID=...
+CASHFREE_TEST_SECRET_KEY=...
+CASHFREE_LIVE_APP_ID=...
+CASHFREE_LIVE_SECRET_KEY=...
+```
+
+- The old single `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` still work: they fill the test or live slot that matches the key prefix. Old `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` with `CASHFREE_ENV=PRODUCTION|SANDBOX` work the same way.
+- A test key put in a live slot (or the other way round) is ignored and shown as a problem in the panel.
+- Restart with `pm2 restart tractor-api --update-env` after editing `.env`.
+
+Webhooks (set in each provider's dashboard, for both sandbox and production):
+- Razorpay: `https://tractor.skillinnovex.in/api/payments/razorpay/webhook` — events `payment.captured`, `order.paid`, `refund.*`, `transfer.*`, `account.*` (Route); secret = the matching `RAZORPAY_*_WEBHOOK_SECRET`.
+- Cashfree: `https://tractor.skillinnovex.in/api/payments/cashfree/webhook` — payment success/failed, refund, and Easy Split vendor status events. Cashfree signs with the secret key, so no extra secret is needed.
+
+Cashfree seller payouts use **Easy Split**; ask Cashfree to enable it on the account. Until it is enabled, sellers see "online payments aren't available yet" and farmers pay them directly.
+
+What a switch does:
+- Payments already started stay with their provider: they are confirmed and refunded there.
+- Sellers verify their bank details once with the new provider (app → Profile → Payouts; the form is prefilled except account number and PAN). Until then farmers pay them directly.
 
 ## Premium subscriptions (vendors and shopkeepers)
 
@@ -79,6 +117,21 @@ Farmers can pay online for accepted bookings and marketplace orders. Each Razorp
 - **Switch:** **Settings → Let farmers pay online** turns online payments off without touching existing payments.
 - **Bank details:** only masked values are stored (`••••1191`, `XXXXX1234X`); full numbers and PAN go to Razorpay only.
 - **Earlier Cashfree records** (Premium purchases, test collections) stay in history and in the totals; nothing to migrate.
+
+## Public website (for Razorpay's website review)
+
+`https://tractor.skillinnovex.in` now shows a small website instead of "Cannot GET /": **home** (`/`), **pricing** (`/pricing`, live from the Premium plans), **terms** (`/terms`), **refund and cancellation policy** (`/refund-policy`), **contact** (`/contact`), and `/privacy` redirects to the privacy policy. Razorpay approves this domain because the app's payment page (`/pay/…`) runs on it.
+
+Set the business details in `.env` (optional, but Razorpay usually wants a phone number and address):
+
+| Key | Default |
+|---|---|
+| `SITE_LEGAL_NAME` | `SkillinnoveX Labs` |
+| `SITE_EMAIL` | `support@skillinnovex.in` |
+| `SITE_PHONE` | not shown |
+| `SITE_ADDRESS` | not shown |
+| `SITE_PLAY_URL` | none — set it once the app is public on Google Play to show the download button |
+| `SITE_PRIVACY_URL` | `https://tractor-admin-tau.vercel.app/privacy-policy` |
 
 ## Mandi rates (farmer + shop dashboards)
 

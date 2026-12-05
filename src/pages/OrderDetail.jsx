@@ -111,7 +111,7 @@ export default function OrderDetail() {
         <div className="col-span-12 lg:col-span-4 space-y-6">
           <Card title="Payment">
             <DetailList items={[
-              ["Chosen at checkout", online ? "Pay online (Razorpay)" : o.paymentMethod === "upi" ? "UPI on delivery" : "Cash on delivery"],
+              ["Chosen at checkout", online ? `Pay online${o.online?.gateway ? ` (${o.online.gateway === "cashfree" ? "Cashfree" : "Razorpay"})` : ""}` : o.paymentMethod === "upi" ? "UPI on delivery" : "Cash on delivery"],
               ["Status", <Badge key="p" status={o.paymentStatus}>{o.paymentStatus === "refunded" ? "Refunded" : paid ? "Received" : o.status === "pending_payment" ? "Awaiting payment" : "Pending"}</Badge>],
               paid ? ["Received via", o.paidVia === "online" ? "Online" : o.paidVia === "upi" ? "UPI" : "Cash"] : null,
               paid ? ["Reference", <span key="r" className="font-mono">{o.paymentReference || "—"}</span>] : null,

@@ -9,7 +9,7 @@ import { UserPicker } from "../components/forms";
 import { CollectionsTable } from "../components/collections";
 import { WithdrawalsTable } from "../components/workers";
 
-const DEFAULTS = { view: "ledger", method: "", q: "", from: "", to: "", vendor: "", vendorName: "", source: "", role: "", kind: "", status: "", disputed: "" };
+const DEFAULTS = { view: "ledger", method: "", q: "", from: "", to: "", vendor: "", vendorName: "", source: "", role: "", kind: "", status: "", disputed: "", gateway: "", mode: "" };
 
 function DateRange({ state, update }) {
   return (
@@ -91,7 +91,7 @@ function Payouts({ state, update }) {
 
 // Online payments for bookings and orders, split between the platform and the seller.
 function OnlineCollections({ state, update }) {
-  const query = useApi("/collections", { kind: state.kind, status: state.status, q: state.q, from: state.from, to: state.to, page: state.page, limit: 20 }, { keepPrevious: true });
+  const query = useApi("/collections", { kind: state.kind, status: state.status, gateway: state.gateway, q: state.q, from: state.from, to: state.to, page: state.page, limit: 20 }, { keepPrevious: true });
   const t = query.data?.totals;
   const cfg = query.data?.settings;
   return (
@@ -99,13 +99,14 @@ function OnlineCollections({ state, update }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
         <StatCard label="Collected online" value={t ? money(t.gross) : "—"} hint={t ? `${num(t.count)} payments (after refunds)` : ""} icon="fa-solid fa-credit-card" tone="blue" />
         <StatCard label="Platform commission" value={t ? money(t.commission) : "—"} hint={cfg ? `Now: bookings ${cfg.bookingCommissionPercent}% · orders ${cfg.marketplaceCommissionPercent}%` : ""} icon="fa-solid fa-percent" tone="green" to="/settings" />
-        <StatCard label="Settled to sellers" value={t ? money(t.sellerShare) : "—"} hint="Sent straight to their bank by Razorpay" icon="fa-solid fa-building-columns" tone="indigo" />
+        <StatCard label="Settled to sellers" value={t ? money(t.sellerShare) : "—"} hint="Sent straight to their bank by the payment provider" icon="fa-solid fa-building-columns" tone="indigo" />
         <StatCard label="Refunded" value={t ? money(t.refunded) : "—"} hint={t ? `${num(t.refundCount)} refunds` : ""} icon="fa-solid fa-rotate-left" tone="amber" />
       </div>
       {cfg && !cfg.onlinePaymentsEnabled && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4"><i className="fa-solid fa-triangle-exclamation mr-1" /> Online payments are switched off. Farmers can only pay sellers directly. Turn them on in <Link to="/settings" className="font-bold underline">Settings</Link>.</p>}
       <Card>
         <div className="flex flex-wrap items-end gap-2 mb-4">
-          <SearchInput value={state.q} onChange={(q) => update({ q })} placeholder="Order, Razorpay order or payment id" />
+          <SearchInput value={state.q} onChange={(q) => update({ q })} placeholder="Order, provider order or payment id" />
+          <Select value={state.gateway} onChange={(gateway) => update({ gateway })} placeholder="Any provider" options={[{ value: "razorpay", label: "Razorpay" }, { value: "cashfree", label: "Cashfree" }]} />
           <Select value={state.kind} onChange={(kind) => update({ kind })} placeholder="Bookings and orders" options={[{ value: "booking", label: "Tractor bookings" }, { value: "order", label: "Marketplace orders" }]} />
           <Select value={state.status} onChange={(status) => update({ status })} placeholder="Any status" options={[{ value: "paid", label: "Paid" }, { value: "refund_pending", label: "Refund pending" }, { value: "refunded", label: "Refunded" }, { value: "refund_failed", label: "Refund failed" }, { value: "created", label: "Not paid" }, { value: "failed", label: "Failed" }]} />
           <DateRange state={state} update={update} />
@@ -124,18 +125,21 @@ function OnlineCollections({ state, update }) {
 const ACCOUNT_LABELS = { pending: "Verifying", active: "Active", action_required: "Needs attention", blocked: "Blocked" };
 const ACCOUNT_TONES = { pending: "amber", active: "emerald", action_required: "rose", blocked: "rose" };
 
-// Sellers' payout accounts (Razorpay linked accounts, masked) and their verification status.
+// Sellers' payout accounts (Razorpay linked accounts / Cashfree vendors, masked) and their verification status. Shows
+// the provider + mode in use unless another is picked; each provider verifies its own accounts.
 function PayoutAccounts({ state, update }) {
   const navigate = useNavigate();
   const { can } = useAuth();
   const action = useAction();
-  const query = useApi("/payout-accounts", { status: state.status, role: state.role, q: state.q, page: state.page, limit: 20 }, { keepPrevious: true });
+  const query = useApi("/payout-accounts", { status: state.status, role: state.role, gateway: state.gateway, mode: state.mode, q: state.q, page: state.page, limit: 20 }, { keepPrevious: true });
   const c = query.data?.statusCounts || {};
+  const shownName = query.data?.gatewayName || "The provider";
+  const isActive = query.data && query.data.active?.gateway === query.data.gateway && query.data.active?.mode === query.data.mode;
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
         <StatCard label="Active" value={query.data ? num(c.active) : "—"} hint="Can take online payments" icon="fa-solid fa-circle-check" tone="green" />
-        <StatCard label="Verifying" value={query.data ? num(c.pending) : "—"} hint="Razorpay is verifying them" icon="fa-solid fa-hourglass-half" tone="amber" />
+        <StatCard label="Verifying" value={query.data ? num(c.pending) : "—"} hint={`${shownName} is verifying them`} icon="fa-solid fa-hourglass-half" tone="amber" />
         <StatCard label="Need attention" value={query.data ? num((c.action_required || 0) + (c.blocked || 0)) : "—"} hint="Seller must fix details" icon="fa-solid fa-triangle-exclamation" tone="rose" />
         <StatCard label="Not set up" value={query.data ? num(query.data.notStarted) : "—"} hint="Vendors & shopkeepers without payouts" icon="fa-solid fa-user-clock" tone="indigo" />
       </div>
@@ -144,7 +148,10 @@ function PayoutAccounts({ state, update }) {
           <SearchInput value={state.q} onChange={(q) => update({ q })} placeholder="Seller name, email or mobile" />
           <Select value={state.status} onChange={(status) => update({ status })} placeholder="Any status" options={Object.entries(ACCOUNT_LABELS).map(([value, label]) => ({ value, label }))} />
           <Select value={state.role} onChange={(role) => update({ role })} placeholder="Vendors & shopkeepers" options={[{ value: "vendor", label: "Vendors" }, { value: "shopkeeper", label: "Shopkeepers" }]} />
+          <Select value={state.gateway} onChange={(gateway) => update({ gateway })} placeholder="Provider in use" options={[{ value: "razorpay", label: "Razorpay" }, { value: "cashfree", label: "Cashfree" }]} />
+          <Select value={state.mode} onChange={(mode) => update({ mode })} placeholder="Mode in use" options={[{ value: "test", label: "Sandbox" }, { value: "live", label: "Production" }]} />
         </div>
+        {query.data && <p className="text-[11px] text-gray-500 mb-3">Showing <b>{query.data.gatewayName} {query.data.mode === "live" ? "production" : "sandbox"}</b> accounts{isActive ? " (in use for new payments)" : " — not the provider in use, so these sellers can't be paid online right now"}.</p>}
         {query.isPending ? <Spinner /> : query.isError ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : (
           <>
             <Table
@@ -249,7 +256,7 @@ export default function Payments() {
   const exportCsv = async () => {
     try {
       if (state.view === "premium") await downloadCsv("/export/subscription-payments.csv", { source: state.source, role: state.role, q: state.q, from: state.from, to: state.to }, "premium-payments.csv");
-      else if (state.view === "online") await downloadCsv("/export/collections.csv", { kind: state.kind, status: state.status, q: state.q, from: state.from, to: state.to }, "online-payments.csv");
+      else if (state.view === "online") await downloadCsv("/export/collections.csv", { kind: state.kind, status: state.status, gateway: state.gateway, q: state.q, from: state.from, to: state.to }, "online-payments.csv");
       else if (state.view === "workers") await downloadCsv("/export/worker-withdrawals.csv", { status: state.status, role: state.role, disputed: state.disputed, q: state.q, from: state.from, to: state.to }, "worker-withdrawals.csv");
       else if (state.view === "payouts") await downloadCsv("/export/payouts.csv", { vendor: state.vendor, from: state.from, to: state.to }, "driver-payouts.csv");
       else await downloadCsv("/export/payments.csv", { method: state.method, q: state.q, from: state.from, to: state.to }, "payments.csv");
@@ -258,7 +265,7 @@ export default function Payments() {
   return (
     <>
       <PageHeader title="Payments" crumbs={[{ label: "Marketplace" }, { label: "Payments" }]} actions={state.view !== "accounts" && <button type="button" className="btn-light" onClick={exportCsv}><i className="fa-solid fa-arrow-up-from-bracket text-[10px]" /> Export CSV</button>} />
-      <Tabs value={state.view} onChange={(view) => update({ view, method: "", q: "", status: "", kind: "", role: "", disputed: "" })} tabs={[{ value: "ledger", label: "Marketplace payments" }, { value: "online", label: "Online payments" }, { value: "accounts", label: "Seller payout accounts" }, { value: "payouts", label: "Driver payouts" }, { value: "workers", label: "Worker withdrawals" }, { value: "premium", label: "Premium income" }]} />
+      <Tabs value={state.view} onChange={(view) => update({ view, method: "", q: "", status: "", kind: "", role: "", disputed: "", gateway: "", mode: "" })} tabs={[{ value: "ledger", label: "Marketplace payments" }, { value: "online", label: "Online payments" }, { value: "accounts", label: "Seller payout accounts" }, { value: "payouts", label: "Driver payouts" }, { value: "workers", label: "Worker withdrawals" }, { value: "premium", label: "Premium income" }]} />
       {state.view === "premium" ? <SubscriptionIncome state={state} update={update} /> : state.view === "payouts" ? <Payouts state={state} update={update} /> : state.view === "workers" ? <WorkerWithdrawals state={state} update={update} /> : state.view === "online" ? <OnlineCollections state={state} update={update} /> : state.view === "accounts" ? <PayoutAccounts state={state} update={update} /> : <Ledger state={state} update={update} />}
     </>
   );

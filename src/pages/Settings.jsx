@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAction, useApi } from "../lib/hooks";
 import { dateTime, money } from "../lib/format";
 import { Card, ErrorState, Field, PageHeader, Spinner, Toggle } from "../components/ui";
+import PaymentProviderCard from "../components/payment-provider";
 
 export default function Settings() {
   const query = useApi("/settings");
@@ -57,9 +58,10 @@ export default function Settings() {
           <Toggle checked={form.subscriptionRequired} onChange={(subscriptionRequired) => setForm({ ...form, subscriptionRequired })} label="Require an active plan to use the app" />
           <p className="text-[11px] text-gray-400 mt-2">When on, vendors and shopkeepers without paid time see their app locked with an Upgrade banner, can’t add listings or accept work (they can still cancel), and their tractors and products are hidden from farmers. Plans and prices are under Subscriptions.</p>
         </Card>
+        <PaymentProviderCard payments={query.data?.payments} canChange={Boolean(query.data?.isSuperAdmin)} />
         <Card title="Online payments & platform commission" className="col-span-12">
-          <Toggle checked={form.onlinePaymentsEnabled} onChange={(onlinePaymentsEnabled) => setForm({ ...form, onlinePaymentsEnabled })} label="Let farmers pay online (Razorpay)" />
-          <p className="text-[11px] text-gray-400 mt-2 mb-4">Farmers pay in the app with Razorpay; the platform keeps its commission and Razorpay Route settles the rest straight to the seller’s bank. Only sellers with a verified payout account (Payments → Seller payout accounts) can be paid online. When off, farmers pay sellers directly (cash or UPI).</p>
+          <Toggle checked={form.onlinePaymentsEnabled} onChange={(onlinePaymentsEnabled) => setForm({ ...form, onlinePaymentsEnabled })} label="Let farmers pay online" />
+          <p className="text-[11px] text-gray-400 mt-2 mb-4">Farmers pay in the app through the payment provider above; the platform keeps its commission and the provider (Razorpay Route / Cashfree Easy Split) settles the rest straight to the seller’s bank. Only sellers with a verified payout account (Payments → Seller payout accounts) can be paid online. When off, farmers pay sellers directly (cash or UPI).</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Commission on tractor bookings (%)" hint="Kept from each online booking payment. 0–50%.">
               <input className="input" inputMode="decimal" value={form.bookingCommissionPercent} onChange={(e) => setForm({ ...form, bookingCommissionPercent: e.target.value })} />
